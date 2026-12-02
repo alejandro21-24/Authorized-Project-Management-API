@@ -3,8 +3,8 @@ require('dotenv').config();
 
 // Initialize database connection
 const db = new Sequelize({
-    dialect: process.env.DB_TYPE,
-    storage: `database/${process.env.DB_NAME}` || 'database/company_projects.db',
+    dialect: process.env.DB_TYPE || 'sqlite',
+    storage: `database/${process.env.DB_NAME || 'company_projects.db'}`,
     logging: false
 });
 
@@ -28,7 +28,14 @@ const User = db.define('User', {
         type: DataTypes.STRING,
         allowNull: false
     },
-    // TODO: Add role field (employee, manager, admin)
+    role: {
+        type: DataTypes.STRING,
+        allowNull: false,
+        defaultValue: 'employee',
+        validate: {
+            isIn: [['employee', 'manager', 'admin']]
+        }
+    }
 });
 
 // Project Model
@@ -78,21 +85,40 @@ const Task = db.define('Task', {
 });
 
 // Define Relationships
-User.hasMany(Project, { foreignKey: 'managerId', as: 'managedProjects' });
-Project.belongsTo(User, { foreignKey: 'managerId', as: 'manager' });
+User.hasMany(Project, {
+    foreignKey: 'managerId',
+    as: 'managedProjects'
+});
 
-Project.hasMany(Task, { foreignKey: 'projectId' });
-Task.belongsTo(Project, { foreignKey: 'projectId' });
+Project.belongsTo(User, {
+    foreignKey: 'managerId',
+    as: 'manager'
+});
 
-User.hasMany(Task, { foreignKey: 'assignedUserId', as: 'assignedTasks' });
-Task.belongsTo(User, { foreignKey: 'assignedUserId', as: 'assignedUser' });
+Project.hasMany(Task, {
+    foreignKey: 'projectId'
+});
+
+Task.belongsTo(Project, {
+    foreignKey: 'projectId'
+});
+
+User.hasMany(Task, {
+    foreignKey: 'assignedUserId',
+    as: 'assignedTasks'
+});
+
+Task.belongsTo(User, {
+    foreignKey: 'assignedUserId',
+    as: 'assignedUser'
+});
 
 // Initialize database
 async function initializeDatabase() {
     try {
         await db.authenticate();
         console.log('Database connection established successfully.');
-        
+
         await db.sync({ force: false });
         console.log('Database synchronized successfully.');
     } catch (error) {
@@ -100,7 +126,9 @@ async function initializeDatabase() {
     }
 }
 
-initializeDatabase();
+if (require.main === module) {
+    initializeDatabase();
+}
 
 module.exports = {
     db,
